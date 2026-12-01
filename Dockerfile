@@ -1,78 +1,91 @@
-FROM rocm/pytorch:rocm10.0_ubuntu24.04_py3.12_pytorch_release_2.12.0
+# ==========================================
+# ROCm-Unsloth-gfx1151：Unsloth LoRA 微調 + Minthe Trainer Web 介面 (AMD Strix Halo gfx1151)
+#
+# 唯一的建置引數 BASE_IMAGE：底層的 ROCm PyTorch 映像。
+#   預設 = ROCm 10.2.0 + PyTorch 2.14.0 (Ubuntu 24.04 / Python 3.12)
+#   不用 PyTorch 2.15：Unsloth 2026.11.13 要求 torch < 2.15.0
+#   換成其他映像：docker build --build-arg BASE_IMAGE=<映像> -t rocm-unsloth-gfx1151 .
+# ==========================================
+ARG BASE_IMAGE=rocm/pytorch:rocm10.2.0_ubuntu24.04_py3.12_pytorch_release_2.14.0
+FROM ${BASE_IMAGE}
 
 LABEL maintainer="caloutw"
 LABEL org.opencontainers.image.title="ROCm-Unsloth-gfx1151"
-LABEL org.opencontainers.image.version="1.2.2"
+LABEL org.opencontainers.image.version="2.0.0"
 LABEL org.opencontainers.image.authors="calou code platform"
-LABEL org.opencontainers.image.description="[CCP] A unsloth container for gfx1151 (ROCm 10.0)."
+LABEL org.opencontainers.image.description="[CCP] Unsloth fine-tuning web UI for gfx1151 (ROCm 10.2)."
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV PYTHONUNBUFFERED=1
-
 ENV HSA_OVERRIDE_GFX_VERSION=11.5.1
+# Xet 下載會先寫到快取再一次搬過去，進度條看不出進度；改回一般 HTTP 下載
 ENV HF_HUB_DISABLE_XET=1
-ENV FLASH_ATTENTION_TRITON_AMD_ENABLE=TRUE
 ENV PYTHONWARNINGS="ignore::FutureWarning:transformers.utils.import_utils"
-
 ENV SHELL=/bin/bash
+
+ENV MINTHE_ROOT=/root/workspace
+ENV port=7870
+ENV password=""
+ENV PUID=""
+ENV PGID=""
 
 USER root
 WORKDIR /spc
 
-RUN export DEBIAN_FRONTEND=noninteractive && \
-    apt-get update -y && \
+RUN apt-get update -y && \
     apt-get install -y --no-install-recommends \
-    curl \
-    sudo \
-    git \
-    wget \
-    ca-certificates \
-    gnupg \
-    tmux \
-    build-essential \
-    libssl-dev \
-    zlib1g-dev \
-    libbz2-dev \
-    libreadline-dev \
-    libsqlite3-dev \
-    libncursesw5-dev \
-    xz-utils \
-    tk-dev \
-    libxml2-dev \
-    libxmlsec1-dev \
-    libffi-dev \
-    liblzma-dev \
-    ffmpeg \
-    libgl1 \
-    libglib2.0-0 \
-    openssh-server && \
-    apt-get clean && \
-    rm -rf /var/lib/apt/lists/*
+        curl git ca-certificates build-essential ffmpeg libgl1 libglib2.0-0 && \
+    apt-get clean && rm -rf /var/lib/apt/lists/*
 
-RUN pip freeze | grep -Ei '^(torch|torchvision|torchaudio)==' > /tmp/rocm-torch-constraints.txt && \
-    echo "== locked ROCm torch versions ==" && cat /tmp/rocm-torch-constraints.txt && \
-    pip install --no-cache-dir -c /tmp/rocm-torch-constraints.txt \
-        jupyter uv "unsloth[amd]" "bitsandbytes==0.50.0"
+# ------------------------------------------
+# Unsloth：底層映像已經有 ROCm 版 torch / triton。
+# 直接 pip install unsloth 會因為 xformers / triton 依賴把 ROCm torch 換成 CUDA 版，
+# 所以 unsloth 本體用 --no-deps 安裝，其餘依賴手動列出，並用 constraints 鎖死 torch 系列。
+# 版本範圍取自 unsloth 2026.11.13 的 requires_dist。
+# ------------------------------------------
+RUN pip freeze | grep -iE '^(torch|torchvision|torchaudio|pytorch-triton-rocm|triton)==' > /spc/constraints.txt && \
+    echo "== locked ROCm torch versions ==" && cat /spc/constraints.txt && \
+    pip install --no-cache-dir --no-deps "unsloth==2026.11.13" "unsloth_zoo==2026.11.13" cut_cross_entropy && \
+    pip install --no-cache-dir -c /spc/constraints.txt \
+        "transformers>=4.52.4,<=5.17.0,!=4.53.0,!=4.54.0,!=4.55.0,!=4.55.1,!=4.57.0,!=4.57.4,!=4.57.5,!=5.0.0,!=5.1.0" \
+        "trl>=0.18.2,<=1.15.0,!=0.19.0" \
+        "peft>=0.18.0,!=0.11.0" \
+        "accelerate>=0.34.1" \
+        "datasets>=3.4.1,<5.0.0,!=4.0.*,!=4.1.0,!=4.4.*,!=4.5.0" \
+        "bitsandbytes>=0.50.0" \
+        "huggingface_hub>=0.34.0" hf_transfer \
+        "sentencepiece>=0.2.0" protobuf safetensors \
+        torchao einops tyro msgspec regex pillow psutil packaging wheel numpy tqdm \
+        diffusers "typer>=0.19.0,<0.29" rich pydantic pyyaml "json5>=0.9.25" nest-asyncio "structlog>=24.1.0" click requests certifi \
+        "fastapi>=0.115" "uvicorn>=0.30" "python-multipart>=0.0.9" && \
+    python3 -c "import torch; assert torch.version.hip, 'torch 被換成非 ROCm 版了！'; print('torch', torch.__version__, 'HIP', torch.version.hip)"
 
+# ------------------------------------------
+# ROCm SDK (pip 版) 只附帶 libxxx.so.N，Triton 的 AMD 後端會用 dlopen("libamdhip64.so") 找不帶版本號的檔名。
+# 補上 symlink 到系統的函式庫路徑。
+# ------------------------------------------
 RUN set -eux; \
-    ROCM_LIB="$(python -c 'import _rocm_sdk_core, os; print(os.path.join(os.path.dirname(_rocm_sdk_core.__file__), "lib"))')"; \
+    ROCM_LIB="$(python3 -c 'import _rocm_sdk_core, os; print(os.path.join(os.path.dirname(_rocm_sdk_core.__file__), "lib"))')"; \
     for f in "${ROCM_LIB}"/*.so.*; do \
         base="$(basename "$f")"; \
-        ln -sf "$f" "/opt/venv/lib/${base%%.so.*}.so"; \
-    done
+        [ -e "${ROCM_LIB}/${base%%.so.*}.so" ] || ln -sf "$f" "/usr/local/lib/${base%%.so.*}.so"; \
+    done; \
+    ldconfig
 
-RUN git clone https://github.com/ROCm/flash-attention.git && \
-    cd flash-attention && \
-    git checkout main_perf && \
-    pip install --no-cache-dir packaging ninja einops && \
-    pip install --no-cache-dir --no-build-isolation . && \
-    cd /spc && rm -rf /spc/flash-attention
+# ------------------------------------------
+# 不裝 flash-attention：ROCm 的 main_perf 分支 (aiter Triton 核心) 只相容 triton 3.5.1，
+# 在 torch 2.14 自帶的 ROCm triton 3.9 上 import 就會失敗；降版 triton 又會弄壞 torch / Unsloth。
+# Unsloth 會改用 PyTorch 內建的 SDPA。
+# ------------------------------------------
 
-RUN echo 'export PS1="\[\033[01;32m\]\u@\h\[\033[00m\]:\[\033[01;34m\]\w\[\033[00m\]# "' >> /root/.bashrc
+# ------------------------------------------
+# 程式本體 (放在 /opt/minthe，資料放在掛載的 /root/workspace)
+# ------------------------------------------
+WORKDIR /opt/minthe
+COPY minthe_common.py train.py download.py server.py run.sh /opt/minthe/
+COPY web /opt/minthe/web
+RUN chmod +x /opt/minthe/run.sh && mkdir -p /root/workspace
 
-RUN mkdir /root/workspace
 WORKDIR /root/workspace
-
-EXPOSE 8888
-
-CMD ["jupyter", "lab", "--ip=0.0.0.0", "--port=8888", "--allow-root", "--NotebookApp.token=''", "--NotebookApp.password=''", "--notebook-dir=/root/workspace"]
+EXPOSE 7870
+CMD ["/opt/minthe/run.sh"]

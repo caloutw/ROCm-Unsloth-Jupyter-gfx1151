@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minthe Trainer</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">Minthe Trainer</div>
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-page="config" role="tab">配置</button>
+    <button class="tab" data-page="train" role="tab">訓練</button>
+    <button class="tab" data-page="delete" role="tab">刪除配置</button>
+    <button class="tab" data-page="download" role="tab">下載模型</button>
+    <button class="tab" data-page="models" role="tab">模型管理</button>
+  </nav>
+  <div id="globalStatus" class="global-status"></div>
+</header>
+<div id="banner" class="banner" hidden></div>
+
+<main>
+<!-- ============ 1. 配置 ============ -->
+<section id="page-config" class="page active">
+  <div class="bar">
+    <label>配置文件
+      <select id="cfgSelect"><option value="">（空）新增配置</option></select>
+    </label>
+    <span id="cfgDirty" class="muted" hidden>● 尚未存檔</span>
+  </div>
+
+  <div class="card">
+    <h2>檔案</h2>
+    <div class="uploads">
+      <div class="upload" data-kind="config">
+        <div class="up-title">config.json <span class="req">必填</span></div>
+        <input type="file" accept=".json,application/json">
+        <div class="up-state muted">未選擇</div>
+      </div>
+      <div class="upload" data-kind="train">
+        <div class="up-title">train.jsonl <span class="req">必填</span></div>
+        <input type="file" accept=".jsonl,.json">
+        <div class="up-state muted">未選擇</div>
+      </div>
+      <div class="upload" data-kind="template">
+        <div class="up-title">chat_template.jinja <span class="opt">選用</span></div>
+        <input type="file" accept=".jinja,.j2,.txt">
+        <div class="up-state muted">未選擇（用底模內建）</div>
+        <button class="link up-remove" hidden>移除</button>
+      </div>
+      <div class="upload" data-kind="token_decoder">
+        <div class="up-title">token_decoder.json <span class="opt">選用</span></div>
+        <input type="file" accept=".json,application/json">
+        <div class="up-state muted">未選擇（不加新 token）</div>
+        <button class="link up-remove" hidden>移除</button>
+      </div>
+    </div>
+    <label class="name-row">配置名稱
+      <input id="cfgName" placeholder="例如 Minthe-Arcana" autocomplete="off" spellcheck="false">
+    </label>
+    <div class="muted small">只能用英數字、點、底線、減號；存檔時 config 的 <code>name</code> 會自動等於這個名稱。存成 <code>datas/&lt;名稱&gt;/</code>，下次可以直接從上方選單載入。</div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h2>config.json</h2>
+      <div class="seg">
+        <button class="seg-btn active" data-view="form">表單</button>
+        <button class="seg-btn" data-view="json">JSON</button>
+      </div>
+    </div>
+    <div id="cfgEmpty" class="muted">上傳 config.json，或從上方選單載入既有配置。</div>
+    <form id="cfgForm" class="cfg-form" hidden onsubmit="return false"></form>
+    <textarea id="cfgJson" class="code" rows="24" spellcheck="false" hidden></textarea>
+    <div id="cfgCalc" class="calc muted small"></div>
+    <ul id="cfgErrors" class="errors"></ul>
+  </div>
+
+  <div class="card">
+    <h2>chat_template.jinja <span class="muted small">預覽</span></h2>
+    <pre id="tplPreview" class="code preview muted">（沒有）</pre>
+    <details id="tdWrap" hidden><summary>token_decoder.json 預覽</summary><pre id="tdPreview" class="code preview"></pre></details>
+  </div>
+
+  <div class="card">
+    <h2>train.jsonl <span class="muted small">預覽</span></h2>
+    <div id="trainSummary" class="muted">（沒有）</div>
+    <ul id="trainProblems" class="errors"></ul>
+    <div id="trainPreview" class="chat-list"></div>
+  </div>
+
+  <div class="actions sticky">
+    <button id="cfgReset" class="btn">退回</button>
+    <button id="cfgSave" class="btn primary">存檔</button>
+  </div>
+</section>
+
+<!-- ============ 2. 訓練 ============ -->
+<section id="page-train" class="page">
+  <div class="bar">
+    <label>配置文件
+      <select id="trainSelect"><option value="">請選擇…</option></select>
+    </label>
+    <button id="trainStart" class="btn primary" disabled>開始訓練</button>
+  </div>
+  <div id="trainCfgInfo" class="card muted">選擇配置後才能開始訓練。</div>
+
+  <div id="runPanel" class="card" hidden>
+    <div class="card-head">
+      <h2 id="runTitle">訓練</h2>
+      <div class="run-actions">
+        <span id="runStatus" class="badge"></span>
+        <button id="runStop" class="btn danger" hidden>停止訓練</button>
+      </div>
+    </div>
+    <ol id="stages" class="stages"></ol>
+    <div class="progress"><div id="runBar" class="progress-bar"></div></div>
+    <div id="runNums" class="nums"></div>
+    <div class="charts">
+      <div class="chart-box">
+        <div class="chart-head"><span>Loss</span>
+          <label class="small muted">對照 <select id="compareSelect"><option value="">無</option></select></label>
+        </div>
+        <div id="chartLoss" class="chart"></div>
+      </div>
+      <div class="chart-box"><div class="chart-head"><span>Grad Norm</span></div><div id="chartGrad" class="chart"></div></div>
+      <div class="chart-box"><div class="chart-head"><span>學習率</span></div><div id="chartLR" class="chart"></div></div>
+      <div class="chart-box"><div class="chart-head"><span>記憶體 (GB)</span></div><div id="chartMem" class="chart"></div></div>
+    </div>
+    <details open><summary>Log <a id="runLogLink" class="small" href="#" target="_blank">下載完整 log</a></summary>
+      <pre id="runLog" class="code log"></pre>
+    </details>
+    <div id="runOutput" class="muted small"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>過去紀錄</h2>
+      <label class="small muted"><input type="checkbox" id="historyAll"> 顯示所有配置</label>
+    </div>
+    <div class="table-wrap"><table class="table" id="historyTable">
+      <thead><tr><th>開始時間</th><th>配置</th><th>狀態</th><th>步數</th><th>最後 loss</th><th>耗時</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+  </div>
+</section>
+
+<!-- ============ 3. 刪除 ============ -->
+<section id="page-delete" class="page">
+  <div class="bar">
+    <label>配置文件
+      <select id="delSelect"><option value="">請選擇…</option></select>
+    </label>
+  </div>
+  <div class="card">
+    <div id="delInfo" class="muted">選擇要刪除的配置。</div>
+    <label class="small"><input type="checkbox" id="delRuns"> 同時刪除這個配置的訓練紀錄（log 與圖表，不會刪除已訓練好的模型）</label>
+    <div class="actions"><button id="delBtn" class="btn danger" disabled>刪除配置文件</button></div>
+  </div>
+</section>
+
+<!-- ============ 4. 下載 ============ -->
+<section id="page-download" class="page">
+  <div class="card">
+    <h2>下載 Hugging Face 模型</h2>
+    <label class="field">模型
+      <input id="dlRepo" placeholder="Qwen/Qwen3-14B-Base 或 https://huggingface.co/…" autocomplete="off" spellcheck="false">
+    </label>
+    <label class="field">Token <span class="opt">選填</span>
+      <input id="dlToken" type="password" placeholder="hf_…（私人或需同意條款的模型才需要）" autocomplete="off">
+    </label>
+    <label class="small"><input type="checkbox" id="dlResume"> 目標資料夾已存在時繼續下載（補完中斷的下載）</label>
+    <div class="muted small">會存到 <code>models/&lt;作者&gt;/&lt;模型&gt;</code>。請確認是 <b>BF16 原始權重</b>（不是 GPTQ/AWQ/GGUF 量化版），而且是 <b>Base</b> 版。Token 只用於這次下載，不會存檔。</div>
+    <div class="actions">
+      <button id="dlStop" class="btn danger" hidden>停止</button>
+      <button id="dlBtn" class="btn primary">下載</button>
+    </div>
+    <div id="dlPanel" hidden>
+      <div class="progress"><div id="dlBar" class="progress-bar"></div></div>
+      <div id="dlNums" class="nums"></div>
+      <pre id="dlLog" class="code log"></pre>
+    </div>
+  </div>
+  <div class="card">
+    <h2>已下載的底模</h2>
+    <div class="table-wrap"><table class="table" id="modelTable">
+      <thead><tr><th>路徑（填進 config 的 model）</th><th>大小</th></tr></thead><tbody></tbody>
+    </table></div>
+    <div class="muted small">訓練好的模型在「模型管理」頁。</div>
+  </div>
+</section>
+
+<!-- ============ 5. 模型管理 ============ -->
+<section id="page-models" class="page">
+  <div class="card">
+    <div class="card-head"><h2>下載的底模</h2><span id="baseTotal" class="muted small"></span></div>
+    <div class="table-wrap"><table class="table" id="baseTable">
+      <thead><tr><th>路徑</th><th>大小</th><th>使用中的配置</th><th></th></tr></thead><tbody></tbody>
+    </table></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>訓練好的模型</h2><span id="trainedTotal" class="muted small"></span></div>
+    <div class="table-wrap"><table class="table" id="trainedTable">
+      <thead><tr><th>資料夾</th><th>配置</th><th>底模</th><th>完成時間</th><th>大小</th><th></th></tr></thead><tbody></tbody>
+    </table></div>
+    <div class="muted small">位置：<code>models/&lt;資料夾&gt;</code>（主機上就是掛載資料夾底下的 models/）。「暫存」是訓練沒完成時留下的 adapter，可以直接刪。</div>
+  </div>
+</section>
+</main>
+
+<div id="toast" class="toast" hidden></div>
+<script src="chart.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
