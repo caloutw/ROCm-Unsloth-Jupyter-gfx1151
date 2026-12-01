@@ -392,8 +392,27 @@ for (const box of $$(".upload")) {
     markDirty();
     renderUploads();
   });
+  // 整個框都是上傳區：點擊 / Enter / 空白鍵開檔案選擇，也可以直接把檔案拖進來
+  box.tabIndex = 0;
+  box.setAttribute("role", "button");
+  box.addEventListener("click", (e) => { if (!e.target.closest(".up-remove")) input.click(); });
+  box.addEventListener("keydown", (e) => {
+    if ((e.key === "Enter" || e.key === " ") && e.target === box) { e.preventDefault(); input.click(); }
+  });
+  box.addEventListener("dragover", (e) => { e.preventDefault(); box.classList.add("drag"); });
+  box.addEventListener("dragleave", (e) => { if (!box.contains(e.relatedTarget)) box.classList.remove("drag"); });
+  box.addEventListener("drop", (e) => {
+    e.preventDefault();
+    box.classList.remove("drag");
+    if (!e.dataTransfer.files.length) return;
+    const dt = new DataTransfer();
+    dt.items.add(e.dataTransfer.files[0]);
+    input.files = dt.files;
+    input.dispatchEvent(new Event("change"));
+  });
   const rm = $(".up-remove", box);
-  if (rm) rm.addEventListener("click", () => {
+  if (rm) rm.addEventListener("click", (e) => {
+    e.stopPropagation();
     C.files[kind] = null;
     input.value = "";
     if (C.mode === "update") C.remove[kind] = true;

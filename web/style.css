@@ -102,7 +102,12 @@ textarea.code { width: 100%; background: var(--code-bg); resize: vertical; }
 .uploads { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 14px; }
 .upload { border: 1px dashed var(--border); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .upload.has { border-style: solid; border-color: var(--accent); }
-.upload input[type=file] { font-size: 12.5px; max-width: 100%; color: var(--muted); }
+.upload { cursor: pointer; transition: border-color .15s, background .15s; }
+.upload:hover, .upload:focus-visible, .upload.drag { border-color: var(--accent); background: var(--surface-2); outline: none; }
+.upload.drag { border-style: dashed; }
+.upload input[type=file] { display: none; }
+.up-hint { font-size: 12px; color: var(--muted); }
+.up-remove { align-self: flex-start; }
 .up-title { font-weight: 600; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
 .up-state { font-size: 12.5px; word-break: break-all; }
 .req, .opt { font-family: system-ui, sans-serif; font-size: 11px; font-weight: 500; padding: 1px 6px; border-radius: 99px; margin-left: 4px; }
