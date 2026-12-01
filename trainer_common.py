@@ -1,6 +1,6 @@
 """
 train.py / server.py / download.py 共用的部分：
-  - 工作區路徑 (MINTHE_ROOT，預設為本檔所在位置)
+  - 工作區路徑 (WORKSPACE_ROOT，預設為本檔所在位置)
   - config.json 的欄位定義與驗證 (沒有任何預設值)
   - 輸出檔案權限 (讓 Docker 外的普通使用者也能讀寫)
 這個檔案不能 import 任何重量級套件，Web 端與設定驗證都要能瞬間載入。
@@ -8,7 +8,7 @@ train.py / server.py / download.py 共用的部分：
 import os
 import re
 
-ROOT = os.path.abspath(os.environ.get("MINTHE_ROOT") or os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.abspath(os.environ.get("WORKSPACE_ROOT") or os.path.dirname(os.path.abspath(__file__)))
 MODELS_DIR = os.path.join(ROOT, "models")
 DATAS_DIR = os.path.join(ROOT, "datas")
 RUNS_DIR = os.path.join(ROOT, "runs")

@@ -4,7 +4,7 @@
 
 用法：
     python train.py <資料集名稱>
-    例：python train.py Minthe-Arcana
+    例：python train.py My-Dataset
 
 資料夾結構 (以 train.py 所在位置為根)：
     models/<model>/                  底模，例如 models/Qwen/Qwen3-14B-Base
@@ -36,7 +36,7 @@ from datetime import datetime
 # 放在重量級套件之前，設定有問題時馬上就會看到，不用等 Unsloth 載入。
 # ==========================================
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from minthe_common import (ROOT, MODELS_DIR, DATAS_DIR, SCHEDULERS, CONFIG_SCHEMA,  # noqa: E402
+from trainer_common import (ROOT, MODELS_DIR, DATAS_DIR, SCHEDULERS, CONFIG_SCHEMA,  # noqa: E402
                            validate_schema as _validate_schema, validate_values as _validate_values,
                            open_permissions)
 
@@ -45,7 +45,7 @@ LENGTH_BUFFER = 16   # 自動量測長度時的緩衝 (BOS、結尾符等細微�
 SEED = 3407
 
 # Web 介面用：訓練進度以 JSON Lines 寫到這個檔案 (沒設定就不寫，命令列用法不受影響)
-METRICS_FILE = os.environ.get("MINTHE_METRICS_FILE") or None
+METRICS_FILE = os.environ.get("TRAIN_METRICS_FILE") or None
 
 
 def emit(event, **data):
@@ -70,7 +70,7 @@ def _config_exit(errors):
 
 def load_config():
     parser = argparse.ArgumentParser(description="Unsloth LoRA 微調 (設定來自 datas/<資料集>/config.json)")
-    parser.add_argument("dataset", nargs="?", help="datas/ 底下的資料集資料夾名稱，例如 Minthe-Arcana")
+    parser.add_argument("dataset", nargs="?", help="datas/ 底下的資料集資料夾名稱，例如 My-Dataset")
     parser.add_argument("--check", action="store_true", help="只檢查設定與檔案，不載入 Unsloth、不訓練")
     args = parser.parse_args()
 
@@ -79,7 +79,7 @@ def load_config():
         available = sorted(d for d in os.listdir(DATAS_DIR)
                            if os.path.isfile(os.path.join(DATAS_DIR, d, "config.json")))
     if not args.dataset:
-        print("❌ 請指定資料集名稱，例如：python train.py Minthe-Arcana")
+        print("❌ 請指定資料集名稱，例如：python train.py My-Dataset")
         print(f"   目前 datas/ 裡可用的資料集：{available if available else '(沒有)'}")
         sys.exit(1)
     if os.path.basename(args.dataset) != args.dataset or args.dataset in (".", ".."):

@@ -84,7 +84,7 @@ async function refreshStatus() {
 function showPage(name) {
   $$(".tab").forEach((t) => t.classList.toggle("active", t.dataset.page === name));
   $$(".page").forEach((p) => p.classList.toggle("active", p.id === "page-" + name));
-  try { localStorage.setItem("minthe.page", name); } catch { /* 無痕模式 */ }
+  try { localStorage.setItem("unsloth.page", name); } catch { /* 無痕模式 */ }
   if (name === "train") { refreshHistory(); if (RUN.id) pollRun(); }
   if (name === "download") { refreshLists(); pollDownload(); }
   if (name === "models") refreshLists();
@@ -827,7 +827,7 @@ async function pollDownload() {
   await refreshLists();
   renderAll();
   let page = "config";
-  try { page = localStorage.getItem("minthe.page") || "config"; } catch { /* ignore */ }
+  try { page = localStorage.getItem("unsloth.page") || "config"; } catch { /* ignore */ }
   showPage(page);
   setInterval(refreshStatus, 5000);
   window.addEventListener("resize", () => { if (RUN.data && $("#page-train").classList.contains("active")) renderRun(); });

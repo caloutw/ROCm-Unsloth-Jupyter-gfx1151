@@ -14,7 +14,7 @@ import json
 import argparse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from minthe_common import MODELS_DIR, open_permissions, open_parents  # noqa: E402
+from trainer_common import MODELS_DIR, open_permissions, open_parents  # noqa: E402
 
 REPO_RE = r"[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*"
 
@@ -37,7 +37,7 @@ def name_warnings(repo):
     if any(h in low for h in QUANT_HINTS):
         warns.append("名稱看起來是量化版 (GPTQ/AWQ/4bit/FP8...)，訓練需要 BF16/FP16 原始權重。")
     if any(h in low for h in INSTRUCT_HINTS):
-        warns.append("名稱看起來是 Instruct / Chat 版，Minthe 原則是只用 Base 模型。")
+        warns.append("名稱看起來是 Instruct / Chat 版；微調建議用 Base 模型。")
     elif "base" not in low:
         warns.append("名稱沒有 Base 字樣；有些系列 (例如 Qwen3) 不帶 -Base 的就是 Instruct/思考版，請確認。")
     return warns

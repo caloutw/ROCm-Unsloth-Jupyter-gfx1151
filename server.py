@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Minthe Trainer Web 介面 (FastAPI)。
+Unsloth Trainer Web 介面 (FastAPI)。
   1. 配置：上傳 / 編輯 / 存檔 datas/<名稱>/ 底下的 config.json、train.jsonl、chat_template.jinja、token_decoder.json
   2. 訓練：選配置 -> 啟動 train.py，即時看進度、loss、grad norm、學習率、記憶體；保留歷史紀錄
   3. 刪除配置
@@ -25,10 +25,10 @@ from fastapi.staticfiles import StaticFiles
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, APP_DIR)
-from minthe_common import (ROOT, MODELS_DIR, DATAS_DIR, RUNS_DIR, SCHEDULERS, NAME_RE,  # noqa: E402
+from trainer_common import (ROOT, MODELS_DIR, DATAS_DIR, RUNS_DIR, SCHEDULERS, NAME_RE,  # noqa: E402
                            validate_config, model_path, open_permissions, open_parents)
 
-TRAIN_SCRIPT = os.environ.get("MINTHE_TRAIN_SCRIPT") or os.path.join(APP_DIR, "train.py")
+TRAIN_SCRIPT = os.environ.get("TRAIN_SCRIPT") or os.path.join(APP_DIR, "train.py")
 DOWNLOAD_SCRIPT = os.path.join(APP_DIR, "download.py")
 PASSWORD = os.environ.get("password") or ""
 PREVIEW_LINES = 30
@@ -36,7 +36,7 @@ PREVIEW_LINES = 30
 for d in (MODELS_DIR, DATAS_DIR, RUNS_DIR):
     os.makedirs(d, exist_ok=True)
 
-app = FastAPI(title="Minthe Trainer")
+app = FastAPI(title="Unsloth Trainer")
 LOCK = threading.Lock()
 STATE = {"train": None, "download": None}   # 目前執行中的 Popen 與資訊
 
@@ -57,7 +57,7 @@ async def basic_auth(request: Request, call_next):
             except Exception:
                 ok = False
         if not ok:
-            return Response(status_code=401, headers={"WWW-Authenticate": 'Basic realm="Minthe Trainer"'})
+            return Response(status_code=401, headers={"WWW-Authenticate": 'Basic realm="Unsloth Trainer"'})
     return await call_next(request)
 
 
@@ -524,7 +524,7 @@ async def start_train(request: Request):
             err(404, f"找不到配置 {name}")
         # 先用 train.py --check 驗證 (不會載入 Unsloth)，訊息跟命令列完全一致
         chk = subprocess.run([sys.executable, TRAIN_SCRIPT, name, "--check"], capture_output=True,
-                             text=True, env={**os.environ, "MINTHE_ROOT": ROOT}, timeout=60)
+                             text=True, env={**os.environ, "WORKSPACE_ROOT": ROOT}, timeout=60)
         if chk.returncode != 0:
             err(400, "設定檢查沒通過", errors=[ln.strip(" -") for ln in chk.stdout.splitlines()
                                             if ln.strip() and "設定錯誤" not in ln])
@@ -537,8 +537,8 @@ async def start_train(request: Request):
             meta["model"] = json.load(f).get("model")
         save_meta(meta)
         log = open(os.path.join(rdir, "log.txt"), "ab", buffering=0)
-        env = {**os.environ, "MINTHE_ROOT": ROOT, "PYTHONUNBUFFERED": "1",
-               "MINTHE_METRICS_FILE": os.path.join(rdir, "metrics.jsonl")}
+        env = {**os.environ, "WORKSPACE_ROOT": ROOT, "PYTHONUNBUFFERED": "1",
+               "TRAIN_METRICS_FILE": os.path.join(rdir, "metrics.jsonl")}
         proc = subprocess.Popen([sys.executable, "-u", TRAIN_SCRIPT, name], cwd=ROOT, env=env,
                                 stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                                 start_new_session=True)
@@ -668,7 +668,7 @@ async def start_download(request: Request):
     with LOCK:
         if running("download"):
             err(409, f"正在下載 {DL['repo']}，請等它結束")
-        env = {**os.environ, "MINTHE_ROOT": ROOT, "PYTHONUNBUFFERED": "1",
+        env = {**os.environ, "WORKSPACE_ROOT": ROOT, "PYTHONUNBUFFERED": "1",
                "HF_HUB_ENABLE_HF_TRANSFER": os.environ.get("HF_HUB_ENABLE_HF_TRANSFER", "0")}
         env.pop("HF_TOKEN", None)
         if token:

@@ -1,5 +1,5 @@
 # ==========================================
-# ROCm-Unsloth-gfx1151：Unsloth LoRA 微調 + Minthe Trainer Web 介面 (AMD Strix Halo gfx1151)
+# ROCm-Unsloth-gfx1151：Unsloth LoRA 微調 + Unsloth Trainer Web 介面 (AMD Strix Halo gfx1151)
 #
 # 唯一的建置引數 BASE_IMAGE：底層的 ROCm PyTorch 映像。
 #   預設 = ROCm 10.2.0 + PyTorch 2.14.0 (Ubuntu 24.04 / Python 3.12)
@@ -23,7 +23,7 @@ ENV HF_HUB_DISABLE_XET=1
 ENV PYTHONWARNINGS="ignore::FutureWarning:transformers.utils.import_utils"
 ENV SHELL=/bin/bash
 
-ENV MINTHE_ROOT=/root/workspace
+ENV WORKSPACE_ROOT=/root/workspace
 ENV port=7870
 ENV password=""
 ENV PUID=""
@@ -79,13 +79,13 @@ RUN set -eux; \
 # ------------------------------------------
 
 # ------------------------------------------
-# 程式本體 (放在 /opt/minthe，資料放在掛載的 /root/workspace)
+# 程式本體 (放在 /opt/unsloth-web，資料放在掛載的 /root/workspace)
 # ------------------------------------------
-WORKDIR /opt/minthe
-COPY minthe_common.py train.py download.py server.py run.sh /opt/minthe/
-COPY web /opt/minthe/web
-RUN chmod +x /opt/minthe/run.sh && mkdir -p /root/workspace
+WORKDIR /opt/unsloth-web
+COPY trainer_common.py train.py download.py server.py run.sh /opt/unsloth-web/
+COPY web /opt/unsloth-web/web
+RUN chmod +x /opt/unsloth-web/run.sh && mkdir -p /root/workspace
 
 WORKDIR /root/workspace
 EXPOSE 7870
-CMD ["/opt/minthe/run.sh"]
+CMD ["/opt/unsloth-web/run.sh"]

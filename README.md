@@ -91,15 +91,15 @@ runs/<time>_<name>/            log.txt, metrics.jsonl, meta.json and a config sn
 The web UI calls the same scripts, which also work on their own:
 
 ```bash
-docker exec -it rocm-unsloth-gfx1151 python3 /opt/minthe/train.py Minthe-Arcana
+docker exec -it rocm-unsloth-gfx1151 python3 /opt/unsloth-web/train.py My-Dataset
 ```
 
 ```bash
-docker exec -it rocm-unsloth-gfx1151 python3 /opt/minthe/train.py Minthe-Arcana --check
+docker exec -it rocm-unsloth-gfx1151 python3 /opt/unsloth-web/train.py My-Dataset --check
 ```
 
 ```bash
-docker exec -it -e HF_TOKEN=hf_xxx rocm-unsloth-gfx1151 python3 /opt/minthe/download.py Qwen/Qwen3-14B-Base
+docker exec -it -e HF_TOKEN=hf_xxx rocm-unsloth-gfx1151 python3 /opt/unsloth-web/download.py Qwen/Qwen3-14B-Base
 ```
 
 ## Build
